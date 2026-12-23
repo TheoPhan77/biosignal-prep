@@ -68,3 +68,30 @@ def test_classify_signal_quality():
     assert classify_signal_quality(signal, 100.0, 72.0, 12.0, 0.02, 45.0) == "good"
     assert classify_signal_quality(signal, 100.0, 72.0, 3.0, 0.02, 45.0) == "acceptable"
     assert classify_signal_quality(np.array([]), 100.0, 72.0, 12.0, 0.0, 45.0) == "poor"
+
+
+def test_remove_artifacts_constant_signal():
+    signal = np.array([2.0, 2.0, 2.0, 2.0])
+    cleaned = remove_artifacts(signal)
+    assert np.allclose(cleaned, signal)
+
+
+def test_moving_average_non_positive_window():
+    signal = np.array([1.0, 2.0, 3.0])
+    with pytest.raises(ValueError):
+        moving_average(signal, window_size=0)
+
+
+def test_detect_peaks_short_signal():
+    peaks = detect_peaks(np.array([1.0, 2.0]))
+    assert len(peaks) == 0
+
+
+def test_compute_bpm_insufficient_peaks():
+    with pytest.raises(ValueError):
+        compute_bpm(np.array([10]), sampling_rate=100.0)
+
+
+def test_compute_hrv_insufficient_peaks():
+    hrv = compute_hrv_metrics(np.array([10, 50]), sampling_rate=100.0)
+    assert hrv == {"sdnn": 0.0, "rmssd": 0.0}

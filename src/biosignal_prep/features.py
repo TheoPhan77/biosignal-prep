@@ -20,7 +20,7 @@ def detect_peaks(signal: np.ndarray, min_distance: int = 30) -> np.ndarray:
 def compute_bpm(peaks: np.ndarray, sampling_rate: float) -> float:
     """Compute average heart rate in beats per minute from peak indices."""
     if len(peaks) < 2:
-        return None
+        raise ValueError("At least 2 peaks are required to compute BPM")
     intervals_sec = np.diff(peaks) / sampling_rate
     return float(60.0 / np.mean(intervals_sec))
 
@@ -36,6 +36,31 @@ def compute_hrv_metrics(peaks: np.ndarray, sampling_rate: float) -> dict[str, fl
     return {"sdnn": sdnn, "rmssd": rmssd}
 
 
+def _is_poor_quality(
+    signal: np.ndarray,
+    sampling_rate: float,
+    bpm: float,
+    snr: float,
+    artifact_ratio: float,
+) -> bool:
+    return any(
+        [
+            len(signal) == 0,
+            bool(np.isnan(signal).any()),
+            bool(np.isinf(signal).any()),
+            sampling_rate <= 0,
+            bpm < 40,
+            bpm > 180,
+            snr < 0,
+            artifact_ratio > 0.3,
+        ]
+    )
+
+
+def _is_acceptable_quality(snr: float, artifact_ratio: float, sdnn: float) -> bool:
+    return any([snr < 5, artifact_ratio > 0.1, sdnn < 10, sdnn > 200])
+
+
 def classify_signal_quality(
     signal: np.ndarray,
     sampling_rate: float,
@@ -45,24 +70,8 @@ def classify_signal_quality(
     sdnn: float,
 ) -> str:
     """Classify physiological signal quality into 'good', 'acceptable', or 'poor'."""
-    if len(signal) == 0:
+    if _is_poor_quality(signal, sampling_rate, bpm, snr, artifact_ratio):
         return "poor"
-    if np.isnan(signal).any() or np.isinf(signal).any():
-        return "poor"
-    if sampling_rate <= 0:
-        return "poor"
-    if bpm < 40:
-        return "poor"
-    elif bpm > 180:
-        return "poor"
-    if snr < 0:
-        return "poor"
-    elif snr < 5:
-        return "acceptable"
-    if artifact_ratio > 0.3:
-        return "poor"
-    elif artifact_ratio > 0.1:
-        return "acceptable"
-    if sdnn < 10 or sdnn > 200:
+    if _is_acceptable_quality(snr, artifact_ratio, sdnn):
         return "acceptable"
     return "good"
